@@ -32,6 +32,16 @@ let visionModuleRef = null;
 let objectDetectorPromise = null;
 let engineMode = "loading"; // "mediapipe" | "offline" | "loading"
 
+function withTimeout(promise, ms, fallbackVal) {
+  let timer = null;
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(fallbackVal), ms);
+    }),
+  ]);
+}
+
 export function getEngineMode() {
   return engineMode;
 }
@@ -42,35 +52,35 @@ export async function initFaceEngine(onStatus) {
   landmarkerPromise = (async () => {
     try {
       onStatus?.("Loading face engine...");
-      const vision = await import(TASKS_VISION_URL);
-      visionModuleRef = vision;
-      const { FaceLandmarker, FilesetResolver } = vision;
-      const filesetResolver = await FilesetResolver.forVisionTasks(WASM_ROOT);
-      filesetResolverRef = filesetResolver;
+      const initWork = (async () => {
+        const vision = await import(TASKS_VISION_URL);
+        visionModuleRef = vision;
+        const { FaceLandmarker, FilesetResolver } = vision;
+        const filesetResolver = await FilesetResolver.forVisionTasks(WASM_ROOT);
+        filesetResolverRef = filesetResolver;
 
-      let instance;
-      try {
-        instance = await FaceLandmarker.createFromOptions(filesetResolver, {
-          baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
-          runningMode: "IMAGE",
-          numFaces: 1,
-          outputFacialTransformationMatrixes: true,
-        });
-      } catch {
-        instance = await FaceLandmarker.createFromOptions(filesetResolver, {
+        return FaceLandmarker.createFromOptions(filesetResolver, {
           baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
           runningMode: "IMAGE",
           numFaces: 1,
           outputFacialTransformationMatrixes: true,
         });
+      })();
+
+      // Never hang indefinitely on slow CDN/WASM initialization
+      const instance = await withTimeout(initWork, 7000, null);
+      if (!instance) {
+        engineMode = "offline";
+        onStatus?.("Fast Pixel Mode active");
+        return null;
       }
 
       engineMode = "mediapipe";
       onStatus?.("Face engine ready (100% on-device)");
       return instance;
-    } catch (err) {
+    } catch {
       engineMode = "offline";
-      onStatus?.("Offline Pixel Mode active (CDN unavailable)");
+      onStatus?.("Fast Pixel Mode active");
       return null;
     }
   })();
@@ -81,12 +91,13 @@ export async function initFaceEngine(onStatus) {
 async function getLazyObjectDetector() {
   if (!visionModuleRef || !filesetResolverRef) return null;
   if (!objectDetectorPromise) {
-    objectDetectorPromise = visionModuleRef.ObjectDetector.createFromOptions(filesetResolverRef, {
+    const loader = visionModuleRef.ObjectDetector.createFromOptions(filesetResolverRef, {
       baseOptions: { modelAssetPath: OBJECT_MODEL_URL, delegate: "CPU" },
       runningMode: "IMAGE",
       scoreThreshold: 0.25,
       maxResults: 5,
     }).catch(() => null);
+    objectDetectorPromise = withTimeout(loader, 4000, null);
   }
   return objectDetectorPromise;
 }
@@ -94,63 +105,78 @@ async function getLazyObjectDetector() {
 /**
  * Detects facial landmarks on humans and animals only.
  * Rejects non-living objects with a clear error message.
+ * Guaranteed to resolve/reject within a bounded timeout so analysis never stalls.
  */
 export async function detectFace(canvas, onStatus) {
-  const landmarker = await initFaceEngine(onStatus);
+  const runDetect = async () => {
+    const landmarker = await initFaceEngine(onStatus);
 
-  // 1. Direct 3D human face landmark detection (works for clear & most faces)
-  if (landmarker) {
-    try {
-      const res = landmarker.detect(canvas);
-      if (res.faceLandmarks && res.faceLandmarks.length > 0) {
-        return {
-          landmarks: res.faceLandmarks[0],
-          mode: "mediapipe",
-        };
+    // 1. Direct 3D human face landmark detection (works for clear & most faces)
+    if (landmarker) {
+      try {
+        const res = landmarker.detect(canvas);
+        if (res.faceLandmarks && res.faceLandmarks.length > 0) {
+          return {
+            landmarks: res.faceLandmarks[0],
+            mode: "mediapipe",
+          };
+        }
+      } catch {
+        // Fall through to living-subject check
       }
-    } catch {
-      // Fall through to living-subject check
     }
-  }
 
-  // 2. Check for dark/unclear human OR animal via lazy on-device ObjectDetector
-  const objectDetectorInstance = await getLazyObjectDetector();
-  if (objectDetectorInstance) {
-    try {
-      const objRes = objectDetectorInstance.detect(canvas);
-      const detections = objRes?.detections || [];
-      const livingMatch = detections.find((d) =>
-        d.categories?.some((c) => LIVING_CATEGORIES.has(String(c.categoryName).toLowerCase()))
-      );
+    // 2. Check for dark/unclear human OR animal via lazy on-device ObjectDetector
+    const objectDetectorInstance = await getLazyObjectDetector();
+    if (objectDetectorInstance) {
+      try {
+        const objRes = objectDetectorInstance.detect(canvas);
+        const detections = objRes?.detections || [];
+        const livingMatch = detections.find((d) =>
+          d.categories?.some((c) => LIVING_CATEGORIES.has(String(c.categoryName).toLowerCase()))
+        );
 
-      if (livingMatch) {
-        const bbox = livingMatch.boundingBox;
-        const fallbackLandmarks = estimateOfflineLandmarks(canvas, bbox);
-        return {
-          landmarks: fallbackLandmarks,
-          mode: "offline",
-        };
+        if (livingMatch) {
+          const bbox = livingMatch.boundingBox;
+          const fallbackLandmarks = estimateOfflineLandmarks(canvas, bbox);
+          return {
+            landmarks: fallbackLandmarks,
+            mode: "offline",
+          };
+        }
+
+        // No human or animal detected (e.g. non-living object, blank image, etc.)
+        throw new Error("Add clear faces.");
+      } catch (err) {
+        if (err.message === "Add clear faces.") {
+          throw err;
+        }
       }
+    }
 
-      // No human or animal detected (e.g. non-living object, blank image, etc.)
+    // 3. Offline fallback (when CDN/ObjectDetector is unavailable or timed out): require organic face structure
+    if (!hasOrganicFaceStructure(canvas)) {
       throw new Error("Add clear faces.");
-    } catch (err) {
-      if (err.message === "Add clear faces.") {
-        throw err;
-      }
     }
-  }
 
-  // 3. Offline fallback (only when CDN/ObjectDetector is unavailable): require organic face structure
-  if (!hasOrganicFaceStructure(canvas)) {
-    throw new Error("Add clear faces.");
-  }
-
-  const fallbackLandmarks = estimateOfflineLandmarks(canvas);
-  return {
-    landmarks: fallbackLandmarks,
-    mode: "offline",
+    const fallbackLandmarks = estimateOfflineLandmarks(canvas);
+    return {
+      landmarks: fallbackLandmarks,
+      mode: "offline",
+    };
   };
+
+  const result = await withTimeout(runDetect(), 9500, "__TIMED_OUT__");
+  if (result === "__TIMED_OUT__") {
+    if (!hasOrganicFaceStructure(canvas)) {
+      throw new Error("Add clear faces.");
+    }
+    return {
+      landmarks: estimateOfflineLandmarks(canvas),
+      mode: "offline",
+    };
+  }
+  return result;
 }
 
 function hasOrganicFaceStructure(canvas) {

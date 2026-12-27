@@ -430,9 +430,12 @@ async function runFightScanSequence() {
   }
 }
 
+let isComparing = false;
+
 // Run 1v1 Analysis with dramatic fighter clash delay
 async function runComparison() {
-  if (!sides.left.cleanCanvas || !sides.right.cleanCanvas) return;
+  if (isComparing || !sides.left.cleanCanvas || !sides.right.cleanCanvas) return;
+  isComparing = true;
 
   analyzeBtn.disabled = true;
   analyzeBtnText.textContent = "Analyzing Matchup...";
@@ -447,12 +450,18 @@ async function runComparison() {
   clearWinnerBadges();
 
   try {
+    const scanDone = runFightScanSequence().then(() => {
+      if (isComparing && fightStageText) {
+        fightStageText.textContent = "Finalizing verdict...";
+      }
+    });
+
     const [[detL, detR]] = await Promise.all([
       Promise.all([
         detectFace(sides.left.cleanCanvas, setEngineStatus),
         detectFace(sides.right.cleanCanvas, setEngineStatus),
       ]),
-      runFightScanSequence(),
+      scanDone,
     ]);
 
     if (!sides.left.cleanCanvas || !sides.right.cleanCanvas) return;
@@ -489,6 +498,7 @@ async function runComparison() {
   } catch (err) {
     showToast(err.message || "Could not detect a face in one of the photos.");
   } finally {
+    isComparing = false;
     sides.left.els.clearBtn.disabled = false;
     sides.right.els.clearBtn.disabled = false;
     sides.left.els.scan.hidden = true;

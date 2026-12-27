@@ -10,9 +10,9 @@ export function drawPortraitCanvas(canvas, sourceImage, landmarks, showMesh, sid
   canvas.height = targetH;
 
   // Cover-crop source image cleanly
-  const srcW = sourceImage.naturalWidth || sourceImage.videoWidth || sourceImage.width;
-  const srcH = sourceImage.naturalHeight || sourceImage.videoHeight || sourceImage.height;
-  const srcAspect = srcW / Math.max(1, srcH);
+  const srcW = Math.max(1, sourceImage.naturalWidth || sourceImage.videoWidth || sourceImage.width || 1);
+  const srcH = Math.max(1, sourceImage.naturalHeight || sourceImage.videoHeight || sourceImage.height || 1);
+  const srcAspect = srcW / srcH;
   const dstAspect = targetW / targetH;
 
   let drawW = targetW;
