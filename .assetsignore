@@ -1,0 +1,6 @@
+serve.js
+README.md
+cloudflare.config.ts
+.assetsignore
+node_modules
+.git

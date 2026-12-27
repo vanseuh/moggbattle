@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>mogg Battle — Prove you are not mogged | Free 1v1 Face Comparison</title>
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/assets/logo.svg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="canonical" href="https://moggbattle.vercel.app/" />
+  <meta name="description" content="Free 1v1 face comparison and PSL rating game. Upload two photos or snap live selfies to compare Face Sharpness, Jawline, Health &amp; Skin, Symmetry, Eye Area, and generate custom stat cards 100% on-device." />
+  <meta name="keywords" content="mogg battle, mog battle, face comparison, face rating, psl scale, psl rating, jawline test, facial symmetry test, face sharpness, 1v1 face battle, face stat card" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="theme-color" content="#0a0b0f" />
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://moggbattle.vercel.app/" />
+  <meta property="og:site_name" content="mogg Battle" />
+  <meta property="og:title" content="mogg Battle — Prove you are not mogged" />
+  <meta property="og:description" content="Free 1v1 face comparison across Jawline, Face Sharpness, Symmetry, Skin &amp; Eye Harmony, plus 1.0–8.0 PSL ratings and downloadable stat cards." />
+  <meta property="og:image" content="https://moggbattle.vercel.app/assets/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="mogg Battle 1v1 face comparison and PSL rating preview" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="mogg Battle — Prove you are not mogged" />
+  <meta name="twitter:description" content="Compare two faces head-to-head on Jawline, Sharpness, Symmetry, Skin &amp; Eye Area with 1.0–8.0 PSL ratings and custom stat cards." />
+  <meta name="twitter:image" content="https://moggbattle.vercel.app/assets/og-image.png" />
+
+  <!-- Structured Data for Search Engines -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "mogg Battle",
+        "url": "https://moggbattle.vercel.app/",
+        "description": "Free client-side 1v1 face comparison tool measuring Face Sharpness, Jawline, Health & Skin, Symmetry, Eye Area & Harmony, PSL rating (1.0-8.0), and collectible PNG stat cards.",
+        "applicationCategory": "EntertainmentApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript and HTML5 Canvas",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How does mogg Battle rate two faces?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "mogg Battle runs on-device 478-point 3D facial landmarking inside your browser to compare Face Sharpness, Jawline, Health & Skin, Symmetry, and Eye Area & Harmony head-to-head alongside a 1.0-8.0 PSL rating."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Are my photos uploaded to any server?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. All facial geometry analysis and stat card rendering happen 100% locally in browser memory with zero server uploads or accounts."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I download my face stats as a trading card?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. After comparing two faces, click Get Your Stat Cards to customize card names and download high-resolution PNG stat cards."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-orbs" aria-hidden="true">
+    <span class="orb orb-left"></span>
+    <span class="orb orb-right"></span>
+    <span class="orb orb-center"></span>
+  </div>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <canvas id="particleBg" class="particle-canvas" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-logo" aria-hidden="true">m</span>
+      <span class="brand-name">mogg Battle</span>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="themeToggle" class="btn btn-icon glass-pill" type="button" aria-label="Toggle light/dark theme" title="Toggle theme">
+        <span id="themeIcon">☀</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-kicker">M O G G &nbsp; B A T T L E</div>
+      <h1>Prove you are <span class="accent-gradient">not mogged.</span></h1>
+      <p class="hero-sub" id="heroTagline">
+        Drop two face cards. Let the geometry settle the debate.
+      </p>
+    </section>
+
+    <!-- 1v1 Upload / Live Cam Arena -->
+    <section class="duel-arena" id="arenaSection" aria-label="Side by side photo comparison">
+      <!-- LEFT SIDE (YOU) -->
+      <article class="fighter-card glass-panel" data-side="left" id="cardLeft">
+        <div class="fighter-header">
+          <div class="fighter-tag left-tag">
+            <span class="dot"></span>
+            <span class="fighter-role">YOU</span>
+          </div>
+          <div class="fighter-controls">
+            <button class="btn btn-xs btn-ghost overlay-toggle" data-side="left" type="button" disabled>
+              Mesh: ON
+            </button>
+            <button class="btn btn-xs btn-ghost clear-btn" data-side="left" type="button" hidden>
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="dropzone" id="dropLeft" tabindex="0" role="region" aria-label="Your photo upload zone">
+          <input id="fileLeft" type="file" accept="image/*" hidden />
+          <div class="empty-state" id="emptyLeft">
+            <div class="upload-glyph" aria-hidden="true">＋</div>
+            <p class="drop-title">Drop Your Photo</p>
+            <p class="drop-hint">Front-facing, clear lighting works best</p>
+            <div class="slot-buttons">
+              <button class="btn btn-left pick-btn" data-side="left" type="button">Upload Photo</button>
+              <button class="btn btn-outline cam-btn" data-side="left" type="button">Live Photo</button>
+            </div>
+          </div>
+
+          <div class="preview-wrap" id="previewWrapLeft" hidden>
+            <canvas id="canvasLeft" class="preview-canvas"></canvas>
+            <div class="scan-line" id="scanLeft" hidden></div>
+            <div class="winner-crown" id="crownLeft" hidden>MOGGING</div>
+          </div>
+
+          <div class="camera-wrap" id="camWrapLeft" hidden>
+            <video id="videoLeft" class="cam-video" autoplay playsinline muted></video>
+            <div class="face-guide" aria-hidden="true"></div>
+            <div class="cam-countdown" id="countdownLeft" hidden>3</div>
+            <div class="cam-actions">
+              <button class="btn btn-left snap-btn" data-side="left" type="button">Snap Live Photo</button>
+              <button class="btn btn-ghost cancel-cam-btn" data-side="left" type="button">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="slot-footer">
+          <span class="status-text" id="statusLeft">Waiting for photo...</span>
+        </div>
+      </article>
+
+      <!-- CENTER STYLIZED VS SLASH -->
+      <div class="vs-column" aria-hidden="true">
+        <div class="vs-mark" id="vsBadge">
+          <span class="vs-v">V</span><span class="vs-s">S</span>
+        </div>
+      </div>
+
+      <!-- RIGHT SIDE (RIVAL) -->
+      <article class="fighter-card glass-panel" data-side="right" id="cardRight">
+        <div class="fighter-header">
+          <div class="fighter-tag right-tag">
+            <span class="dot"></span>
+            <span class="fighter-role">RIVAL</span>
+          </div>
+          <div class="fighter-controls">
+            <button class="btn btn-xs btn-ghost overlay-toggle" data-side="right" type="button" disabled>
+              Mesh: ON
+            </button>
+            <button class="btn btn-xs btn-ghost clear-btn" data-side="right" type="button" hidden>
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="dropzone" id="dropRight" tabindex="0" role="region" aria-label="Rival photo upload zone">
+          <input id="fileRight" type="file" accept="image/*" hidden />
+          <div class="empty-state" id="emptyRight">
+            <div class="upload-glyph" aria-hidden="true">＋</div>
+            <p class="drop-title">Drop Rival Photo</p>
+            <p class="drop-hint">Front-facing, clear lighting works best</p>
+            <div class="slot-buttons">
+              <button class="btn btn-right pick-btn" data-side="right" type="button">Upload Photo</button>
+              <button class="btn btn-outline cam-btn" data-side="right" type="button">Live Photo</button>
+            </div>
+          </div>
+
+          <div class="preview-wrap" id="previewWrapRight" hidden>
+            <canvas id="canvasRight" class="preview-canvas"></canvas>
+            <div class="scan-line" id="scanRight" hidden></div>
+            <div class="winner-crown" id="crownRight" hidden>MOGGING</div>
+          </div>
+
+          <div class="camera-wrap" id="camWrapRight" hidden>
+            <video id="videoRight" class="cam-video" autoplay playsinline muted></video>
+            <div class="face-guide" aria-hidden="true"></div>
+            <div class="cam-countdown" id="countdownRight" hidden>3</div>
+            <div class="cam-actions">
+              <button class="btn btn-right snap-btn" data-side="right" type="button">Snap Live Photo</button>
+              <button class="btn btn-ghost cancel-cam-btn" data-side="right" type="button">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="slot-footer">
+          <span class="status-text" id="statusRight">Waiting for photo...</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- Primary Compare CTA -->
+    <div class="analyze-bar">
+      <button id="analyzeBtn" class="btn btn-primary btn-lg" type="button" disabled>
+        <span id="analyzeBtnText">Upload Both Photos to Compare</span>
+      </button>
+      <div id="fightProgressWrap" class="fight-hud glass-panel" hidden>
+        <div class="fight-hud-top">
+          <div class="fight-avatar fight-avatar-left">
+            <span class="fight-av-dot"></span>
+            <span class="fight-av-label">YOU</span>
+          </div>
+          <div class="fight-center">
+            <div class="fight-ring">
+              <svg class="fight-ring-svg" viewBox="0 0 80 80">
+                <defs>
+                  <linearGradient id="fightGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#ff3b5c" />
+                    <stop offset="100%" stop-color="#38bdf8" />
+                  </linearGradient>
+                </defs>
+                <circle class="fight-ring-track" cx="40" cy="40" r="36" />
+                <circle class="fight-ring-fill" id="fightRingFill" cx="40" cy="40" r="36" />
+              </svg>
+              <span class="fight-ring-pct" id="fightStagePct">0%</span>
+            </div>
+            <span class="fight-stage-text" id="fightStageText">LOCKING TARGETS...</span>
+          </div>
+          <div class="fight-avatar fight-avatar-right">
+            <span class="fight-av-dot"></span>
+            <span class="fight-av-label">RIVAL</span>
+          </div>
+        </div>
+        <div class="fight-progress-track">
+          <div id="fightProgressFill" class="fight-progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+      <div id="engineStatus" class="engine-status">Loading face engine...</div>
+    </div>
+
+    <!-- RESULTS SECTION (Playing Card Duel Deck — zeros when empty) -->
+    <section id="resultsSection" class="results-section" aria-live="polite">
+      <!-- Winner Banner (shown after comparison) -->
+      <div class="verdict-banner glass-panel" id="verdictBanner" hidden>
+        <div class="verdict-eyebrow" id="verdictEyebrow">VERDICT</div>
+        <h2 class="verdict-title" id="verdictTitle"></h2>
+        <p class="verdict-sub" id="verdictSub"></p>
+      </div>
+
+      <!-- Playing Cards Overall Duel -->
+      <div class="playing-cards-deck" id="playingCardsDeck">
+        <!-- YOU PLAYING CARD (RED ♦) -->
+        <article class="play-card play-card-left glass-panel" id="playCardLeft">
+          <div class="play-card-foil" aria-hidden="true"></div>
+          <div class="play-card-inner">
+            <div class="card-corner card-corner-tl left-text">
+              <span class="card-ovr-top">OVR</span>
+              <span class="corner-suit" aria-hidden="true">♦</span>
+            </div>
+
+            <div class="card-center">
+              <div class="card-seal" id="cardSealLeft" hidden>MOGGING</div>
+              <div class="card-suit-watermark left-text" aria-hidden="true">♦</div>
+              <div class="card-role-row">
+                <span class="side-dot left-dot" aria-hidden="true"></span>
+                <span class="overall-role left-text">YOU</span>
+              </div>
+              <div class="card-big-score left-text" id="cardCenterNumLeft">0</div>
+              <div class="card-psl-row">
+                <span class="card-psl-label">PSL</span>
+                <span class="card-psl-val left-text" id="pslLeft">0.0</span>
+              </div>
+              <div class="bar-track bar-track-card">
+                <div class="bar-fill bar-left" id="overallBarLeft" style="width: 0%"></div>
+              </div>
+              <div class="card-wins-note" id="cardWinsLeft">0 traits won</div>
+            </div>
+
+            <div class="card-corner card-corner-br left-text" aria-hidden="true">
+              <span class="corner-suit">♦</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- RIVAL PLAYING CARD (BLUE ♠) -->
+        <article class="play-card play-card-right glass-panel" id="playCardRight">
+          <div class="play-card-foil" aria-hidden="true"></div>
+          <div class="play-card-inner">
+            <div class="card-corner card-corner-tl right-text">
+              <span class="card-ovr-top">OVR</span>
+              <span class="corner-suit" aria-hidden="true">♠</span>
+            </div>
+
+            <div class="card-center">
+              <div class="card-seal" id="cardSealRight" hidden>MOGGING</div>
+              <div class="card-suit-watermark right-text" aria-hidden="true">♠</div>
+              <div class="card-role-row">
+                <span class="side-dot right-dot" aria-hidden="true"></span>
+                <span class="overall-role right-text">RIVAL</span>
+              </div>
+              <div class="card-big-score right-text" id="cardCenterNumRight">0</div>
+              <div class="card-psl-row">
+                <span class="card-psl-label">PSL</span>
+                <span class="card-psl-val right-text" id="pslRight">0.0</span>
+              </div>
+              <div class="bar-track bar-track-card">
+                <div class="bar-fill bar-right" id="overallBarRight" style="width: 0%"></div>
+              </div>
+              <div class="card-wins-note" id="cardWinsRight">0 traits won</div>
+            </div>
+
+            <div class="card-corner card-corner-br right-text" aria-hidden="true">
+              <span class="corner-suit">♠</span>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Stat Card Generator Action Bar & Deck -->
+      <div class="poke-action-bar" id="pokeActionBar" hidden>
+        <button id="pokeToggleBtn" class="btn btn-poke glass-pill" type="button">
+          <span class="poke-btn-orb" aria-hidden="true"></span>
+          <span id="pokeToggleText">Get Your Stat Cards</span>
+        </button>
+      </div>
+
+      <section id="pokeCardsSection" class="poke-section glass-panel" aria-label="Stat Cards" hidden>
+        <div class="poke-section-head">
+          <div>
+            <div class="poke-eyebrow">COLLECTOR EDITION</div>
+            <h3 class="poke-section-title">Get Your Stat Cards</h3>
+            <p class="poke-section-sub">Customize card names if you want, then download PNG stat cards.</p>
+          </div>
+          <button id="pokeCloseBtn" class="btn btn-xs btn-ghost" type="button">Hide Cards</button>
+        </div>
+
+        <div class="poke-cards-grid" id="pokeCardsGrid">
+          <!-- YOU STAT CARD -->
+          <div class="poke-slot" data-side="left">
+            <div class="poke-name-bar">
+              <label class="poke-name-label left-text" for="pokeNameLeft">YOU Name</label>
+              <input id="pokeNameLeft" class="poke-name-input" type="text" maxlength="16" value="YOU" placeholder="Card Name" />
+            </div>
+            <article class="poke-card poke-card-left" id="pokeCardLeft">
+              <div class="poke-holo-foil" aria-hidden="true"></div>
+              <div class="poke-card-frame">
+                <svg class="poke-engrave poke-engrave-left" id="pokeEngraveLeft" viewBox="0 0 360 500" aria-hidden="true"></svg>
+                <header class="poke-header">
+                  <div class="poke-title-group">
+                    <span class="poke-stage-pill" id="pokeStageLeft">EX · HOLO</span>
+                    <span class="poke-card-name" id="pokeDisplayNameLeft">YOU</span>
+                  </div>
+                  <div class="poke-hp-group">
+                    <span class="poke-hp-label">HP</span>
+                    <span class="poke-hp-val" id="pokeHpLeft">0</span>
+                    <span class="poke-type-orb poke-type-left" aria-hidden="true">★</span>
+                  </div>
+                </header>
+
+                <div class="poke-art-window">
+                  <canvas id="pokeArtLeft" class="poke-art-canvas"></canvas>
+                  <div class="poke-art-caption" id="pokeCaptionLeft">PSL 0.0 · 0 traits won</div>
+                </div>
+
+                <div class="poke-moves" id="pokeMovesLeft"></div>
+
+                <footer class="poke-footer">
+                  <div class="poke-footer-pill">
+                    <span class="poke-footer-k">PSL</span>
+                    <span class="poke-footer-v" id="pokeFooterPslLeft">0.0</span>
+                  </div>
+                  <div class="poke-footer-pill">
+                    <span class="poke-footer-k">WINS</span>
+                    <span class="poke-footer-v" id="pokeFooterWinsLeft">0/5</span>
+                  </div>
+                  <div class="poke-rarity" id="pokeRarityLeft">★★ ULTRA</div>
+                </footer>
+              </div>
+            </article>
+            <button class="btn btn-left poke-download-btn" data-side="left" type="button">
+              Download YOU Card PNG
+            </button>
+          </div>
+
+          <!-- RIVAL POKÉMON CARD -->
+          <div class="poke-slot" data-side="right">
+            <div class="poke-name-bar">
+              <label class="poke-name-label right-text" for="pokeNameRight">RIVAL Name</label>
+              <input id="pokeNameRight" class="poke-name-input" type="text" maxlength="16" value="RIVAL" placeholder="Trainer / Card Name" />
+            </div>
+            <article class="poke-card poke-card-right" id="pokeCardRight">
+              <div class="poke-holo-foil" aria-hidden="true"></div>
+              <div class="poke-card-frame">
+                <svg class="poke-engrave poke-engrave-right" id="pokeEngraveRight" viewBox="0 0 360 500" aria-hidden="true"></svg>
+                <header class="poke-header">
+                  <div class="poke-title-group">
+                    <span class="poke-stage-pill" id="pokeStageRight">EX · HOLO</span>
+                    <span class="poke-card-name" id="pokeDisplayNameRight">RIVAL</span>
+                  </div>
+                  <div class="poke-hp-group">
+                    <span class="poke-hp-label">HP</span>
+                    <span class="poke-hp-val" id="pokeHpRight">0</span>
+                    <span class="poke-type-orb poke-type-right" aria-hidden="true">⚡</span>
+                  </div>
+                </header>
+
+                <div class="poke-art-window">
+                  <canvas id="pokeArtRight" class="poke-art-canvas"></canvas>
+                  <div class="poke-art-caption" id="pokeCaptionRight">PSL 0.0 · 0 traits won</div>
+                </div>
+
+                <div class="poke-moves" id="pokeMovesRight"></div>
+
+                <footer class="poke-footer">
+                  <div class="poke-footer-pill">
+                    <span class="poke-footer-k">PSL</span>
+                    <span class="poke-footer-v" id="pokeFooterPslRight">0.0</span>
+                  </div>
+                  <div class="poke-footer-pill">
+                    <span class="poke-footer-k">WINS</span>
+                    <span class="poke-footer-v" id="pokeFooterWinsRight">0/5</span>
+                  </div>
+                  <div class="poke-rarity" id="pokeRarityRight">★★ ULTRA</div>
+                </footer>
+              </div>
+            </article>
+            <button class="btn btn-right poke-download-btn" data-side="right" type="button">
+              Download RIVAL Card PNG
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5 Metric Head-to-Head Comparison Card -->
+      <div class="panel glass-panel metrics-panel play-table-card">
+        <div class="panel-head metrics-head">
+          <div>
+            <h3 class="comparison-title">Head-to-Head Comparison</h3>
+            <p class="tap-hint">Tap any trait below to compare</p>
+          </div>
+
+        </div>
+        <div id="metricsList" class="trait-stack" role="tablist" aria-label="Trait comparison selector"></div>
+        <div id="traitDetailBox" class="trait-detail-box" role="tabpanel" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- BASIC DETAILS & HOW IT WORKS -->
+    <section class="details-section" id="howItWorks" aria-label="About mogg Battle">
+      <h2 class="details-heading">How mogg Battle Works</h2>
+      <div class="details-grid">
+        <article class="detail-card glass-panel">
+          <span class="detail-step">01</span>
+          <h3 class="detail-title">Upload or Snap Live</h3>
+          <p class="detail-copy">
+            Drop any two photos or take live selfies for YOU and RIVAL. Works with all lighting conditions.
+          </p>
+        </article>
+        <article class="detail-card glass-panel">
+          <span class="detail-step">02</span>
+          <h3 class="detail-title">5 Traits + PSL Scale</h3>
+          <p class="detail-copy">
+            Measures Face Sharpness, Jawline, Health &amp; Skin, Symmetry, and Eye Area alongside a 1.0–8.0 PSL rating.
+          </p>
+        </article>
+        <article class="detail-card glass-panel">
+          <span class="detail-step">03</span>
+          <h3 class="detail-title">100% On-Device</h3>
+          <p class="detail-copy">
+            All facial geometry runs locally inside your browser. Zero uploads, zero accounts, completely free.
+          </p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span class="footer-brand">mogg Battle</span>
+      <span class="footer-dot" aria-hidden="true">·</span>
+      <span>100% Free &amp; Private On-Device Analysis</span>
+      <span class="footer-dot" aria-hidden="true">·</span>
+      <span>For entertainment &amp; geometry comparison</span>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast glass-panel" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

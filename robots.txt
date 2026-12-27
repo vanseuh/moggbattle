@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://moggbattle.vercel.app/sitemap.xml

@@ -1,0 +1,17 @@
+{
+  "name": "mogg Battle — Prove you are not mogged",
+  "short_name": "mogg Battle",
+  "description": "Free 1v1 face comparison game measuring Face Sharpness, Jawline, Health & Skin, Symmetry, Eye Area & PSL rating locally on your device.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0b0f",
+  "theme_color": "#0a0b0f",
+  "icons": [
+    {
+      "src": "/assets/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
